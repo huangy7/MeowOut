@@ -1,0 +1,81 @@
+name: Build macOS App
+
+# 手动触发，或在推送到 main/master、打 v* 标签时自动构建
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 DMG
+    # 用 GitHub 官方托管的 macOS 运行器（自带完整 Xcode）。
+    # 注意：不要改成上游的 xcode-27，那是作者的自定义运行器，fork 里等不到机器。
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 打印工具链版本
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+          swift --version
+
+      - name: 安装 XcodeGen
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: 生成工程并自检
+        # 先单独生成一次并列出 scheme，万一后面编译报错，日志能直接看出是工程没生成还是 scheme 名字不对
+        run: |
+          xcodegen generate
+          xcodebuild -list -project MeowOut.xcodeproj
+
+      - name: 构建 DMG
+        # 复用仓库自带的打包脚本：xcodegen 生成工程 → xcodebuild Release → hdiutil 打 DMG
+        # 想要更快可以改成 ./scripts/build-dmg.sh arm64，只出 Apple Silicon 版本
+        run: |
+          chmod +x scripts/build-dmg.sh
+          ./scripts/build-dmg.sh universal
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: MeowOut-dmg
+          path: MeowOut.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: 附加到 Release
+    needs: build
+    # 只有打 v* 标签时才跑，方便从 Releases 页面直接下载
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MeowOut-dmg
+          path: dist
+
+      - name: 创建或更新 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/MeowOut.dmg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/MeowOut.dmg \
+              --title "$GITHUB_REF_NAME" --generate-notes
+          fi
