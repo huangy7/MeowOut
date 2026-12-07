@@ -66,17 +66,8 @@ final class NavigationHistoryTests: XCTestCase {
     }
 
     func testTabRouteHighlightsItsOwnSidebarItem() {
-        XCTAssertEqual(SettingsRoute.tab("keydrop").highlightedSidebarID, "keydrop")
-        XCTAssertEqual(SettingsRoute.tab("memos").highlightedSidebarID, "memos")
-    }
-
-    func testBrowseStateDefaultsToUnfilteredList() {
-        // 两个默认值都是承重的：分类默认「全部」列表才会以未筛选的状态打开，
-        // 搜索默认空串才不会一进列表就是空结果。
-        let browse = KeyDropBrowseState()
-        XCTAssertEqual(browse.selectedCategory, KeyDropConstants.categoryAll)
-        XCTAssertEqual(browse.searchText, "")
-        XCTAssertNil(browse.selectedSnippetID)
+        XCTAssertEqual(SettingsRoute.tab("quick_actions").highlightedSidebarID, "quick_actions")
+        XCTAssertEqual(SettingsRoute.tab("rest").highlightedSidebarID, "rest")
     }
 
     func testStatisticsHighlightsHealthSidebarItem() {

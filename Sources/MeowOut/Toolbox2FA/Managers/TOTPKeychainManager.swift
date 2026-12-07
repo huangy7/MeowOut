@@ -1,5 +1,4 @@
 import Foundation
-import MemosKit
 
 public enum TOTPKeychainManager {
     private static let service = "com.meowout.toolbox2fa"

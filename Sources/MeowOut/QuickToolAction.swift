@@ -107,14 +107,6 @@ public enum QuickToolActionResolver {
                 appState: appState,
                 execute: { appState.toggleScreenCleaning() }
             )
-        case .memosQuickCapture:
-            return launchDescriptor(type: type, language: language) {
-                NotificationCenter.default.post(name: .toggleQuickMemoPanel, object: nil)
-            }
-        case .memosOpenBrowser:
-            return launchDescriptor(type: type, language: language) {
-                NotificationCenter.default.post(name: .toggleMemosBrowserWindow, object: nil)
-            }
         case .breathing:
             return launchDescriptor(type: type, language: language) {
                 NotificationCenter.default.post(name: NSNotification.Name("OpenBreathingWindow"), object: nil)
@@ -122,10 +114,6 @@ public enum QuickToolActionResolver {
         case .toolbox2FA:
             return launchDescriptor(type: type, language: language) {
                 NotificationCenter.default.post(name: NSNotification.Name("OpenMeow2FAWindow"), object: nil)
-            }
-        case .fund:
-            return launchDescriptor(type: type, language: language) {
-                FundPanelController.shared.toggle()
             }
         }
     }

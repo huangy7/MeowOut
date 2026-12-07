@@ -21,18 +21,18 @@ final class QuickToolTests: XCTestCase {
 
     func testNewQuickToolsSerialization() throws {
         let tools: [QuickTool] = [
-            .builtIn(.memosQuickCapture),
-            .builtIn(.memosOpenBrowser),
+            .builtIn(.toolbox2FA),
+            .builtIn(.keyboardCleaning),
             .builtIn(.breathing)
         ]
         let data = try JSONEncoder().encode(tools)
         let decoded = try JSONDecoder().decode([QuickTool].self, from: data)
         XCTAssertEqual(decoded.count, 3)
         if case .builtIn(let type0) = decoded[0] {
-            XCTAssertEqual(type0, .memosQuickCapture)
+            XCTAssertEqual(type0, .toolbox2FA)
         } else { XCTFail() }
         if case .builtIn(let type1) = decoded[1] {
-            XCTAssertEqual(type1, .memosOpenBrowser)
+            XCTAssertEqual(type1, .keyboardCleaning)
         } else { XCTFail() }
         if case .builtIn(let type2) = decoded[2] {
             XCTAssertEqual(type2, .breathing)

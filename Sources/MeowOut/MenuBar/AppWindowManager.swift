@@ -35,24 +35,8 @@ final class AppWindowManager {
 
         // MARK: 面板类开关（直接转调各 PanelController）
 
-        observe(nc, NSNotification.Name("ToggleMemosPanel")) { _ in
-            MemosPanelController.shared.toggle()
-        }
-        observe(nc, .toggleQuickMemoPanel) { _ in
-            QuickMemoPanelController.shared.toggle()
-        }
-        observe(nc, .toggleMemosBrowserWindow) { _ in
-            MemosBrowserWindowController.shared.toggle()
-        }
-        observe(nc, .showMemosBrowserWindow) { _ in
-            MemosBrowserWindowController.shared.show()
-        }
-
         // MARK: 辅助功能权限告警
 
-        observe(nc, .clipboardHistoryRequireAccessibility) { [weak self] _ in
-            self?.showClipboardAccessibilityAlert()
-        }
         observe(nc, .launcherAccessibilityPermissionLost) { [weak self] _ in
             self?.showLauncherAccessibilityAlert()
         }
@@ -123,17 +107,6 @@ final class AppWindowManager {
         let window = NSWindow(contentViewController: host)
         window.styleMask = styleMask
         return window
-    }
-
-    private func showClipboardAccessibilityAlert() {
-        let alert = NSAlert()
-        alert.messageText = I18n.localized("clipboard_accessibility_alert_title")
-        alert.informativeText = I18n.localized("clipboard_accessibility_alert_message")
-        alert.addButton(withTitle: I18n.localized("clipboard_accessibility_open_settings"))
-        alert.addButton(withTitle: I18n.localized("accessibility_lost_cancel_btn"))
-        if alert.runModal() == .alertFirstButtonReturn {
-            ClipboardAccessibilityPermission.openSettingsAfterPrompt()
-        }
     }
 
     private func showLauncherAccessibilityAlert() {

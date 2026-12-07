@@ -1,6 +1,5 @@
 import SwiftUI
 import AppKit
-import MemosKit
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -29,16 +28,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         tryStartEngine()
         appState.initializeKeyboardShortcuts()
         AppWindowManager.shared.configure(appState: appState)
-        MemosPanelController.shared.configure(appState: appState)
-        QuickMemoPanelController.shared.configure(appState: appState)
-        MemosBrowserWindowController.shared.configure(appState: appState)
-        ClipboardPanelController.shared.configure(appState: appState)
-        FundPanelController.shared.configure(appState: appState)
-        QueueProcessor.shared.start()
-        ClipboardMonitorService.shared.start()
-        ShelfService.shared.start(appState: appState)
-        FundService.shared.start()
-
         MenuBarController.shared.configure(appState: appState)
         startObservingAppState()
     }
@@ -73,7 +62,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PowerAssertionService.shared.deactivate(reason: .quit)
         KeyboardCleaningService.shared.stop()
         ScreenOverlayService.shared.stop()
-        ClipboardMonitorService.shared.stop()
         LauncherTriggerService.shared.stop()
     }
 
@@ -97,8 +85,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if appState.language != lastLanguage {
             // Force engine restart if language changes to pick up new strings
             tryStartEngine()
-            ClipboardPanelController.shared.configure(appState: appState)
-            FundPanelController.shared.configure(appState: appState)
         }
         if appState.appearanceMode != lastAppearanceMode {
             applyAppearanceMode(appState.appearanceMode)

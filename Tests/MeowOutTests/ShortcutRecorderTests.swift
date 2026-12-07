@@ -66,39 +66,28 @@ final class ShortcutRecorderTests: XCTestCase {
         )
     }
 
-    func testAppShortcutRegistryCoversAllSevenShortcutsAndDetectsConflicts() {
+    func testAppShortcutRegistryCoversRemainingShortcutsAndDetectsConflicts() {
         let registeredNames = Set(AppShortcutRegistry.allEntries.map(\.name))
-        XCTAssertEqual(registeredNames.count, 7)
-        XCTAssertTrue(registeredNames.contains(.togglePanel))
-        XCTAssertTrue(registeredNames.contains(.toggleClipboardHistoryPanel))
-        XCTAssertTrue(registeredNames.contains(.toggleShelf))
+        XCTAssertEqual(registeredNames.count, 1)
         XCTAssertTrue(registeredNames.contains(.toggleLauncher))
-        XCTAssertTrue(registeredNames.contains(.toggleFundPanel))
-        XCTAssertTrue(registeredNames.contains(.toggleMemosQuickCapture))
-        XCTAssertTrue(registeredNames.contains(.toggleMemosBrowserWindow))
 
-        let cmdShiftC = KeyboardShortcuts.Shortcut(.c, modifiers: [.command, .shift])
         let cmdShiftL = KeyboardShortcuts.Shortcut(.l, modifiers: [.command, .shift])
         let mockLookup: (KeyboardShortcuts.Name) -> KeyboardShortcuts.Shortcut? = { name in
-            switch name {
-            case .toggleClipboardHistoryPanel: return cmdShiftC
-            case .toggleLauncher: return cmdShiftL
-            default: return nil
-            }
+            name == .toggleLauncher ? cmdShiftL : nil
         }
 
-        // Conflict with another shortcut
+        // 与启动环快捷键冲突
         let conflict = AppShortcutRegistry.conflictingEntry(
-            for: cmdShiftC,
-            excluding: .togglePanel,
+            for: cmdShiftL,
+            excluding: KeyboardShortcuts.Name("someOtherShortcutForTest"),
             lookup: mockLookup
         )
-        XCTAssertEqual(conflict?.name, .toggleClipboardHistoryPanel)
+        XCTAssertEqual(conflict?.name, .toggleLauncher)
 
-        // Re-recording the same shortcut on itself is NOT a conflict
+        // 在自身条目上重录不算冲突
         let selfCheck = AppShortcutRegistry.conflictingEntry(
-            for: cmdShiftC,
-            excluding: .toggleClipboardHistoryPanel,
+            for: cmdShiftL,
+            excluding: .toggleLauncher,
             lookup: mockLookup
         )
         XCTAssertNil(selfCheck)

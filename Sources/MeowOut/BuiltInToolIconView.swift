@@ -33,10 +33,7 @@ public struct BuiltInToolIconView: View {
         case .keyboardCleaning: return "keyboardCleaning"
         case .screenCleaning: return "screenCleaning"
         case .toolbox2FA: return "toolbox2FA"
-        case .memosQuickCapture: return "memosQuickCapture"
-        case .memosOpenBrowser: return "memosOpenBrowser"
         case .breathing: return "breathing"
-        case .fund: return "fund"
         }
     }
 

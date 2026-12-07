@@ -132,12 +132,6 @@ public final class CatOverlayController {
             }
         }
 
-        NotificationCenter.default.addObserver(forName: .keyDropRequireAccessibility, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                self?.handleKeyDropRequireAccessibility()
-            }
-        }
-
         withObservationTracking {
             _ = appState.currentState
             _ = petState.updateInteraction
@@ -874,21 +868,5 @@ public final class CatOverlayController {
                 self?.updateWindowPositions()
             }
         })
-    }
-
-
-    
-    private func handleKeyDropRequireAccessibility() {
-        guard let state = appState else { return }
-        showWindows()
-        startTimer()
-        petState.pose = .armsUp
-        let text = I18n.localized("dialogue_keydrop_require_accessibility", language: state.language)
-        petState.showLockedBubble(text, duration: 5.0)
-        
-        NotificationCenter.default.post(name: NSNotification.Name("OpenSettingsWindow"), object: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            NotificationCenter.default.post(name: NSNotification.Name("SwitchToPermissionsTab"), object: nil)
-        }
     }
 }

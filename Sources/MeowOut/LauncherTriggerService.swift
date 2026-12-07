@@ -1,5 +1,11 @@
 import AppKit
 import Foundation
+import KeyboardShortcuts
+
+// 启动环快捷键定义。（原位于已删除的 KeyDrop/Constants.swift，精简后只剩启动环仍需它）
+extension KeyboardShortcuts.Name {
+    public static let toggleLauncher = Self("toggleLauncher", default: .init(.l, modifiers: [.command, .shift]))
+}
 
 extension Notification.Name {
     static let launcherAccessibilityPermissionLost = Notification.Name("LauncherAccessibilityPermissionLost")

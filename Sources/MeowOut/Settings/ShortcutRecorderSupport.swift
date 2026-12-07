@@ -11,13 +11,7 @@ enum AppShortcutRegistry {
     }
 
     static let allEntries: [Entry] = [
-        Entry(name: .togglePanel, titleKey: "settings_tab_keydrop"),
-        Entry(name: .toggleClipboardHistoryPanel, titleKey: "settings_tab_clipboard"),
-        Entry(name: .toggleShelf, titleKey: "settings_tab_shelf"),
         Entry(name: .toggleLauncher, titleKey: "menu_quick_actions"),
-        Entry(name: .toggleFundPanel, titleKey: "settings_tab_fund"),
-        Entry(name: .toggleMemosQuickCapture, titleKey: "memos_settings_quick_capture"),
-        Entry(name: .toggleMemosBrowserWindow, titleKey: "memos_settings_open_browser"),
     ]
 
     static func conflictingEntry(

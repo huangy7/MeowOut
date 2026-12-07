@@ -50,11 +50,11 @@ final class QuickToolActionTests: XCTestCase {
         XCTAssertEqual(state.isKeepingAwake, false)
     }
 
-    func testMemosQuickCaptureResolvesAsLaunchAction() {
+    func testToolbox2FAResolvesAsLaunchAction() {
         let state = AppState()
 
         let descriptor = QuickToolActionResolver.descriptor(
-            for: .builtIn(.memosQuickCapture),
+            for: .builtIn(.toolbox2FA),
             appState: state
         )
 

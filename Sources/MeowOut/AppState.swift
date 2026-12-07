@@ -4,7 +4,6 @@ import Foundation
 import Observation
 import SwiftUI
 import KeyboardShortcuts
-import MemosKit
 
 public enum AppPhase: Equatable {
     case working
@@ -24,8 +23,6 @@ public enum PetPersonality: String, CaseIterable, Identifiable {
 public enum SettingsNavigationTarget: Equatable {
     case update
     case permissions
-    case memos
-    case fund
     case statistics
 }
 
@@ -47,14 +44,6 @@ public struct SessionLog: Identifiable, Equatable {
 public final class AppState {
     @ObservationIgnored
     private static var isLauncherShortcutHandlerRegistered = false
-    @ObservationIgnored
-    private static var isKeyDropShortcutHandlerRegistered = false
-    @ObservationIgnored
-    private static var areMemosShortcutHandlersRegistered = false
-    @ObservationIgnored
-    private static var isClipboardHistoryShortcutHandlerRegistered = false
-    @ObservationIgnored
-    private static var isFundShortcutHandlerRegistered = false
 
     public enum PetType: String, CaseIterable, Identifiable {
         case clawd = "Clawd"
@@ -87,10 +76,6 @@ public final class AppState {
         case todayWaterCups
         case lastWaterResetDate
         case lastNotifiedUpdateVersion
-        case keyDropEnabled
-        case memosDefaultTags
-        case memosDefaultVisibility
-        case memosTagHistory
         case launcherEnabled
         case launcherTriggerMode
         case launcherTriggerKey
@@ -331,146 +316,9 @@ public final class AppState {
         }
     }
 
-    public var keyDropEnabled: Bool {
-        get {
-            access(keyPath: \.keyDropEnabled)
-            return UserDefaults.standard.object(forKey: Keys.keyDropEnabled.rawValue) as? Bool ?? false
-        }
-        set {
-            withMutation(keyPath: \.keyDropEnabled) {
-                UserDefaults.standard.set(newValue, forKey: Keys.keyDropEnabled.rawValue)
-                registerKeyDropShortcutHandlerIfNeeded()
-                if newValue {
-                    KeyboardShortcuts.enable(.togglePanel)
-                } else {
-                    KeyboardShortcuts.disable(.togglePanel)
-                }
-            }
-        }
-    }
-
     @MainActor
     public func initializeKeyboardShortcuts() {
-        if keyDropEnabled {
-            registerKeyDropShortcutHandlerIfNeeded()
-            KeyboardShortcuts.enable(.togglePanel)
-        }
-        Self.registerMemosShortcutHandlersIfNeeded()
-        Self.registerClipboardHistoryShortcutHandlerIfNeeded()
-        if ClipboardHistorySettings.shared.isEnabled {
-            KeyboardShortcuts.enable(.toggleClipboardHistoryPanel)
-        } else {
-            KeyboardShortcuts.disable(.toggleClipboardHistoryPanel)
-        }
-        Self.registerFundShortcutHandlerIfNeeded()
         configureLauncherTriggerMode()
-    }
-
-    private func registerKeyDropShortcutHandlerIfNeeded() {
-        guard !Self.isKeyDropShortcutHandlerRegistered else { return }
-
-        KeyboardShortcuts.onKeyDown(for: .togglePanel) { [weak self] in
-            Task { @MainActor in
-                self?.handleKeyDropToggleShortcut()
-            }
-        }
-        Self.isKeyDropShortcutHandlerRegistered = true
-    }
-
-    private static func registerMemosShortcutHandlersIfNeeded() {
-        guard !areMemosShortcutHandlersRegistered else { return }
-
-        KeyboardShortcuts.onKeyDown(for: .toggleMemosQuickCapture) {
-            NotificationCenter.default.post(name: .toggleQuickMemoPanel, object: nil)
-        }
-        KeyboardShortcuts.onKeyDown(for: .toggleMemosBrowserWindow) {
-            NotificationCenter.default.post(name: .toggleMemosBrowserWindow, object: nil)
-        }
-        areMemosShortcutHandlersRegistered = true
-    }
-
-    private static func registerClipboardHistoryShortcutHandlerIfNeeded() {
-        guard !isClipboardHistoryShortcutHandlerRegistered else { return }
-
-        KeyboardShortcuts.onKeyDown(for: .toggleClipboardHistoryPanel) {
-            Task { @MainActor in
-                ClipboardHistoryToggleCommand.handle(
-                    isEnabled: ClipboardHistorySettings.shared.isEnabled,
-                    togglePanel: {
-                        ClipboardPanelController.shared.toggle()
-                    }
-                )
-            }
-        }
-        isClipboardHistoryShortcutHandlerRegistered = true
-    }
-
-    private static func registerFundShortcutHandlerIfNeeded() {
-        guard !isFundShortcutHandlerRegistered else { return }
-
-        KeyboardShortcuts.onKeyDown(for: .toggleFundPanel) {
-            Task { @MainActor in
-                FundPanelController.shared.toggle()
-            }
-        }
-        isFundShortcutHandlerRegistered = true
-    }
-
-    // MARK: - Memos
-
-    public var memosBaseURL: URL? {
-        MemosAuth.shared.baseURL
-    }
-
-    public var memosDefaultTags: [String] {
-        get {
-            access(keyPath: \.memosDefaultTags)
-            guard let data = UserDefaults.standard.data(forKey: Keys.memosDefaultTags.rawValue),
-                  let tags = try? JSONDecoder().decode([String].self, from: data) else {
-                return ["灵感", "待办", "想法"]
-            }
-            return tags
-        }
-        set {
-            withMutation(keyPath: \.memosDefaultTags) {
-                let data = try? JSONEncoder().encode(newValue)
-                UserDefaults.standard.set(data, forKey: Keys.memosDefaultTags.rawValue)
-            }
-        }
-    }
-
-    public var memosDefaultVisibility: String {
-        get {
-            access(keyPath: \.memosDefaultVisibility)
-            return UserDefaults.standard.string(forKey: Keys.memosDefaultVisibility.rawValue) ?? "PRIVATE"
-        }
-        set {
-            withMutation(keyPath: \.memosDefaultVisibility) {
-                UserDefaults.standard.set(newValue, forKey: Keys.memosDefaultVisibility.rawValue)
-            }
-        }
-    }
-
-    public var memosTagHistory: [String] {
-        get {
-            access(keyPath: \.memosTagHistory)
-            guard let data = UserDefaults.standard.data(forKey: Keys.memosTagHistory.rawValue),
-                  let tags = try? JSONDecoder().decode([String].self, from: data) else {
-                return []
-            }
-            return tags
-        }
-        set {
-            withMutation(keyPath: \.memosTagHistory) {
-                let data = try? JSONEncoder().encode(newValue)
-                UserDefaults.standard.set(data, forKey: Keys.memosTagHistory.rawValue)
-            }
-        }
-    }
-
-    @MainActor
-    private func handleKeyDropToggleShortcut() {
-        FloatingPanelController.shared.toggle()
     }
 
     public var restToResetMinutes: Int {

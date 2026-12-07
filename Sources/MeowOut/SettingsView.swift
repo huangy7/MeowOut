@@ -7,10 +7,8 @@ struct SettingsView: View {
     @Bindable var launchManager = LaunchManager.shared
     @Environment(\.openWindow) private var openWindow
     @State private var isAwaitingAccessibility = false
-    @State private var isAwaitingAccessibilityForKeyDrop = false
     @State private var accessibilityStatus = AXIsProcessTrusted()
     @State private var history = NavigationHistory(root: SettingsRoute.tab("rest"))
-    @State private var keydropBrowse = KeyDropBrowseState()
     @State private var showingRestoreDefaultsConfirmation = false
 
     @ObservedObject private var power = PowerAssertionService.shared
@@ -26,14 +24,7 @@ struct SettingsView: View {
                 SidebarItem(id: "behavior", title: I18n.localized("settings_section_behavior", language: lang), icon: "cat.circle", iconColor: .orange),
             ]),
             SidebarSection(id: "tools", title: I18n.localized("settings_group_tools", language: lang), items: [
-                SidebarItem(id: "keydrop", title: I18n.localized("settings_tab_keydrop", language: lang), icon: "keyboard", iconColor: .indigo),
-                SidebarItem(id: "clipboard", title: I18n.localized("settings_tab_clipboard", language: lang), icon: "clipboard", iconColor: .green),
-                SidebarItem(id: "shelf", title: I18n.localized("settings_tab_shelf", language: lang), icon: "tray.and.arrow.down", iconColor: .cyan),
                 SidebarItem(id: "quick_actions", title: I18n.localized("menu_quick_actions", language: lang), icon: "bolt.fill", iconColor: .yellow),
-            ]),
-            SidebarSection(id: "data", title: I18n.localized("settings_group_data", language: lang), items: [
-                SidebarItem(id: "fund", title: I18n.localized("settings_tab_fund", language: lang), icon: "chart.line.uptrend.xyaxis", iconColor: .red),
-                SidebarItem(id: "memos", title: I18n.localized("settings_tab_memos", language: lang), icon: "note.text", iconColor: .purple),
             ]),
             SidebarSection(id: "system", title: I18n.localized("settings_group_system", language: lang), items: [
                 SidebarItem(id: "general", title: I18n.localized("settings_tab_general", language: lang), icon: "gearshape", iconColor: Color(nsColor: .systemGray)),
@@ -50,21 +41,14 @@ struct SettingsView: View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             SidebarList(sections: sidebarSections, selection: sidebarSelection)
         } detail: {
-            // 常用语工作台自带列表滚动区与全高多行编辑器，套在外层 ScrollView 里会拿到
-            // 无界高度建议，导致内层列表不再滚动、编辑器高度坍缩。只有卡片式设置页需要外层滚动。
-            switch history.current {
-            case .tab("keydrop"):
-                detailPane
-            case .tab, .statistics:
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
-                        detailPane
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 20)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    detailPane
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 20)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(currentPageTitle)
@@ -93,9 +77,6 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 620, idealWidth: 660, minHeight: 560, idealHeight: 580)
-        .background(
-            SettingsWindowResizeBridge(isExpandedWorkspace: history.current == .tab("keydrop"))
-        )
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willBecomeActiveNotification)) { _ in
             let trusted = AXIsProcessTrusted()
             accessibilityStatus = trusted
@@ -104,17 +85,10 @@ struct SettingsView: View {
                     state.enableGlobalKeyboardScold = true
                     isAwaitingAccessibility = false
                 }
-                if isAwaitingAccessibilityForKeyDrop {
-                    state.keyDropEnabled = true
-                    isAwaitingAccessibilityForKeyDrop = false
-                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SwitchToPermissionsTab"))) { _ in
             history.push(.tab("permissions"))
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OpenFundSettings"))) { _ in
-            history.push(.tab("fund"))
         }
         .onAppear {
             power.refreshPasswordlessStatus()
@@ -133,16 +107,7 @@ struct SettingsView: View {
         case .tab(let id):
             switch id {
             case "behavior": behaviorCards
-            case "keydrop":
-                KeyDropSettingsWorkspaceView(
-                    browse: keydropBrowse,
-                    keyDropEnabledBinding: keyDropBinding
-                )
-            case "clipboard": ClipboardSettingsView()
-            case "shelf": ShelfSettingsView()
             case "quick_actions": QuickActionsSettingsView(state: state)
-            case "fund": FundSettingsView()
-            case "memos": MemosSettingsView(state: state)
             case "permissions": permissionsCards
             case "general": generalCards
             case "power": powerCards
@@ -187,12 +152,6 @@ struct SettingsView: View {
             state.settingsNavigationTarget = nil
         case .permissions:
             history.push(.tab("permissions"))
-            state.settingsNavigationTarget = nil
-        case .memos:
-            history.push(.tab("memos"))
-            state.settingsNavigationTarget = nil
-        case .fund:
-            history.push(.tab("fund"))
             state.settingsNavigationTarget = nil
         case .statistics:
             // 设置窗口常驻复用，用户关窗时可能正停在统计页，此时 push(.tab("rest")) 不是空操作，
@@ -712,30 +671,6 @@ struct SettingsView: View {
                 } else {
                     state.enableGlobalKeyboardScold = false
                     isAwaitingAccessibility = false
-                }
-            }
-        )
-    }
-
-    private var keyDropBinding: Binding<Bool> {
-        Binding(
-            get: { state.keyDropEnabled && accessibilityStatus },
-            set: { newValue in
-                if newValue {
-                    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-                    let trusted = AXIsProcessTrustedWithOptions(options)
-                    accessibilityStatus = trusted
-                    if trusted {
-                        state.keyDropEnabled = true
-                        isAwaitingAccessibilityForKeyDrop = false
-                    } else {
-                        state.keyDropEnabled = false
-                        isAwaitingAccessibilityForKeyDrop = true
-                        history.push(.tab("permissions"))
-                    }
-                } else {
-                    state.keyDropEnabled = false
-                    isAwaitingAccessibilityForKeyDrop = false
                 }
             }
         )
