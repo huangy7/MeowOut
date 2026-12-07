@@ -3,7 +3,6 @@ import Combine
 import Foundation
 import Observation
 import SwiftUI
-import KeyboardShortcuts
 
 public enum AppPhase: Equatable {
     case working
@@ -42,8 +41,6 @@ public struct SessionLog: Identifiable, Equatable {
 
 @Observable
 public final class AppState {
-    @ObservationIgnored
-    private static var isLauncherShortcutHandlerRegistered = false
 
     public enum PetType: String, CaseIterable, Identifiable {
         case clawd = "Clawd"
@@ -76,44 +73,11 @@ public final class AppState {
         case todayWaterCups
         case lastWaterResetDate
         case lastNotifiedUpdateVersion
-        case launcherEnabled
-        case launcherTriggerMode
-        case launcherTriggerKey
-        case launcherDoubleClickToActivate
-        case launcherClickToLaunch
-        case launcherLongPressDelay
-        case launcherRingsData
-        case currentLauncherRingIndex
         case todayEscapeCount
         case useClassicTrayIcon
         case enableRestReminder
         case enableTrayPetAnimation
-        case showQuickToolsCard
         case appearanceMode
-    }
-
-    public enum LauncherTriggerMode: String, Codable, CaseIterable, Identifiable {
-        case keyboardShortcut
-        case advancedModifier
-
-        public var id: String { rawValue }
-    }
-
-    public enum LauncherTriggerModifier: Int, Codable, CaseIterable, Identifiable {
-        case option = 0
-        case command = 1
-        case shift = 2
-        case control = 3
-
-        public var id: Int { rawValue }
-        public var displayName: String {
-            switch self {
-            case .option: return "⌥ Option"
-            case .command: return "⌘ Command"
-            case .shift: return "⇧ Shift"
-            case .control: return "⌃ Control"
-            }
-        }
     }
 
     public enum AppLanguage: String, CaseIterable, Identifiable {
@@ -240,18 +204,6 @@ public final class AppState {
         }
     }
 
-    public var showQuickToolsCard: Bool {
-        get {
-            access(keyPath: \.showQuickToolsCard)
-            return UserDefaults.standard.object(forKey: Keys.showQuickToolsCard.rawValue) as? Bool ?? true
-        }
-        set {
-            withMutation(keyPath: \.showQuickToolsCard) {
-                UserDefaults.standard.set(newValue, forKey: Keys.showQuickToolsCard.rawValue)
-            }
-        }
-    }
-
     // Persistent Settings
     public var workDurationMinutes: Int {
         get {
@@ -314,11 +266,6 @@ public final class AppState {
                 UserDefaults.standard.set(newValue, forKey: Keys.enableGlobalKeyboardScold.rawValue)
             }
         }
-    }
-
-    @MainActor
-    public func initializeKeyboardShortcuts() {
-        configureLauncherTriggerMode()
     }
 
     public var restToResetMinutes: Int {
@@ -508,139 +455,6 @@ public final class AppState {
         }
     }
 
-    @MainActor
-    public var launcherEnabled: Bool {
-        get {
-            access(keyPath: \.launcherEnabled)
-            return UserDefaults.standard.object(forKey: Keys.launcherEnabled.rawValue) as? Bool ?? true
-        }
-        set {
-            withMutation(keyPath: \.launcherEnabled) {
-                UserDefaults.standard.set(newValue, forKey: Keys.launcherEnabled.rawValue)
-                configureLauncherTriggerMode()
-            }
-        }
-    }
-
-    @MainActor
-    public var launcherTriggerMode: LauncherTriggerMode {
-        get {
-            access(keyPath: \.launcherTriggerMode)
-            let rawValue = UserDefaults.standard.string(forKey: Keys.launcherTriggerMode.rawValue)
-            return LauncherTriggerMode(rawValue: rawValue ?? "") ?? .keyboardShortcut
-        }
-        set {
-            withMutation(keyPath: \.launcherTriggerMode) {
-                UserDefaults.standard.set(newValue.rawValue, forKey: Keys.launcherTriggerMode.rawValue)
-                configureLauncherTriggerMode()
-            }
-        }
-    }
-
-    @MainActor
-    public func configureLauncherTriggerMode() {
-        LauncherTriggerService.shared.setAppState(self)
-
-        guard launcherEnabled else {
-            KeyboardShortcuts.disable(.toggleLauncher)
-            LauncherTriggerService.shared.stop()
-            return
-        }
-
-        switch launcherTriggerMode {
-        case .keyboardShortcut:
-            LauncherTriggerService.shared.stop()
-            if !Self.isLauncherShortcutHandlerRegistered {
-                KeyboardShortcuts.onKeyDown(for: .toggleLauncher) {
-                    Task { @MainActor in
-                        LauncherTriggerService.shared.toggleLauncher()
-                    }
-                }
-                Self.isLauncherShortcutHandlerRegistered = true
-            }
-            KeyboardShortcuts.enable(.toggleLauncher)
-        case .advancedModifier:
-            KeyboardShortcuts.disable(.toggleLauncher)
-            LauncherTriggerService.shared.start(appState: self)
-        }
-    }
-
-    public var launcherTriggerKey: LauncherTriggerModifier {
-        get {
-            access(keyPath: \.launcherTriggerKey)
-            let val = UserDefaults.standard.integer(forKey: Keys.launcherTriggerKey.rawValue)
-            return LauncherTriggerModifier(rawValue: val) ?? .option
-        }
-        set {
-            withMutation(keyPath: \.launcherTriggerKey) {
-                UserDefaults.standard.set(newValue.rawValue, forKey: Keys.launcherTriggerKey.rawValue)
-            }
-        }
-    }
-
-    public var launcherDoubleClickToActivate: Bool {
-        get {
-            access(keyPath: \.launcherDoubleClickToActivate)
-            return UserDefaults.standard.object(forKey: Keys.launcherDoubleClickToActivate.rawValue) as? Bool ?? false
-        }
-        set {
-            withMutation(keyPath: \.launcherDoubleClickToActivate) {
-                UserDefaults.standard.set(newValue, forKey: Keys.launcherDoubleClickToActivate.rawValue)
-            }
-        }
-    }
-
-    public var launcherClickToLaunch: Bool {
-        get {
-            access(keyPath: \.launcherClickToLaunch)
-            return UserDefaults.standard.object(forKey: Keys.launcherClickToLaunch.rawValue) as? Bool ?? true
-        }
-        set {
-            withMutation(keyPath: \.launcherClickToLaunch) {
-                UserDefaults.standard.set(newValue, forKey: Keys.launcherClickToLaunch.rawValue)
-            }
-        }
-    }
-
-    public var launcherLongPressDelay: Double {
-        get {
-            access(keyPath: \.launcherLongPressDelay)
-            let val = UserDefaults.standard.double(forKey: Keys.launcherLongPressDelay.rawValue)
-            return val != 0 ? val : 0.15
-        }
-        set {
-            withMutation(keyPath: \.launcherLongPressDelay) {
-                UserDefaults.standard.set(newValue, forKey: Keys.launcherLongPressDelay.rawValue)
-            }
-        }
-    }
-
-    public var currentLauncherRingIndex: Int {
-        get {
-            access(keyPath: \.currentLauncherRingIndex)
-            return UserDefaults.standard.integer(forKey: Keys.currentLauncherRingIndex.rawValue)
-        }
-        set {
-            withMutation(keyPath: \.currentLauncherRingIndex) {
-                UserDefaults.standard.set(newValue, forKey: Keys.currentLauncherRingIndex.rawValue)
-            }
-        }
-    }
-
-    @ObservationIgnored
-    private var launcherRingsData: Data {
-        get { UserDefaults.standard.data(forKey: Keys.launcherRingsData.rawValue) ?? Data() }
-        set { UserDefaults.standard.set(newValue, forKey: Keys.launcherRingsData.rawValue) }
-    }
-
-    public var launcherRings: [LauncherRing] = [] {
-        didSet {
-            if let encoded = try? JSONEncoder().encode(launcherRings) {
-                launcherRingsData = encoded
-            }
-        }
-    }
-
     public var lastWaterResetDate: Date? {
         get { UserDefaults.standard.object(forKey: Keys.lastWaterResetDate.rawValue) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Keys.lastWaterResetDate.rawValue) }
@@ -729,46 +543,6 @@ public final class AppState {
     }
 
     public init() {
-        dailyLogs.append(SessionLog(phase: currentState))
-        loadQuickTools()
-        loadLauncherRings()
-    }
-
-    @ObservationIgnored
-    private var quickToolsData: Data {
-        get { UserDefaults.standard.data(forKey: "quickToolsData") ?? Data() }
-        set { UserDefaults.standard.set(newValue, forKey: "quickToolsData") }
-    }
-
-    public var quickTools: [QuickTool] = [] {
-        didSet {
-            if let encoded = try? JSONEncoder().encode(quickTools) {
-                quickToolsData = encoded
-            }
-        }
-    }
-    
-    public func loadQuickTools() {
-        if let decoded = try? JSONDecoder().decode([QuickTool].self, from: quickToolsData) {
-            quickTools = decoded
-        } else {
-            quickTools = [.builtIn(.keepAwake), .builtIn(.keyboardCleaning), .builtIn(.screenCleaning)]
-        }
-    }
-
-    public func loadLauncherRings() {
-        if let decoded = try? JSONDecoder().decode([LauncherRing].self, from: launcherRingsData) {
-            launcherRings = decoded.map { ring in
-                LauncherRing(id: ring.id, name: ring.name, tools: ring.tools)
-            }
-        } else {
-            let defaultTools: [QuickTool] = [
-                .builtIn(.keepAwake),
-                .builtIn(.keyboardCleaning),
-                .builtIn(.screenCleaning)
-            ]
-            launcherRings = [LauncherRing(name: "Ring 1", tools: defaultTools)]
-        }
     }
 
     public func resetAllSettings() {
@@ -778,9 +552,6 @@ public final class AppState {
     public func resetToDefaults() {
         withMutation(keyPath: \.enableRestReminder) {
             UserDefaults.standard.removeObject(forKey: Keys.enableRestReminder.rawValue)
-        }
-        withMutation(keyPath: \.showQuickToolsCard) {
-            UserDefaults.standard.removeObject(forKey: Keys.showQuickToolsCard.rawValue)
         }
         withMutation(keyPath: \.workDurationMinutes) {
             UserDefaults.standard.removeObject(forKey: Keys.workDurationMinutes.rawValue)
@@ -856,53 +627,6 @@ public final class AppState {
             }
     }
 
-    @MainActor
-    public func toggleKeepAwake() {
-        PowerAssertionService.shared.toggle()
-        isKeepingAwake = PowerAssertionService.shared.isKeepingAwake
-    }
-
-    @MainActor
-    public func activateKeepAwake(minutes: Int) {
-        PowerAssertionService.shared.activate(minutes: minutes)
-        isKeepingAwake = PowerAssertionService.shared.isKeepingAwake
-    }
-
-    @MainActor
-    public func activateKeepAwake(until date: Date) {
-        PowerAssertionService.shared.activate(until: date)
-        isKeepingAwake = PowerAssertionService.shared.isKeepingAwake
-    }
-
-    @MainActor
-    public func toggleKeyboardCleaning() {
-        if isKeyboardCleaningActive {
-            KeyboardCleaningService.shared.stop()
-            isKeyboardCleaningActive = false
-        } else {
-            do {
-                try KeyboardCleaningService.shared.start(language: language) { [weak self] in
-                    Task { @MainActor in
-                        self?.isKeyboardCleaningActive = false
-                    }
-                }
-                isKeyboardCleaningActive = true
-            } catch {
-                print("Failed to start Keyboard Cleaning: \(error)")
-            }
-        }
-    }
-
-    @MainActor
-    public func toggleScreenCleaning() {
-        if isScreenCleaningActive {
-            ScreenOverlayService.shared.stop()
-            isScreenCleaningActive = false
-        } else {
-            isScreenCleaningActive = true
-            ScreenOverlayService.shared.start(mode: .screenCleaning, appState: self)
-        }
-    }
 }
 
 public protocol PetSpriteView: View {
@@ -923,4 +647,3 @@ extension AppState.PetType {
 extension NSNotification.Name {
     public static let dismissWaterReminderBubble = NSNotification.Name("DismissWaterReminderBubble")
 }
-

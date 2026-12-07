@@ -3,9 +3,6 @@ name: MeowOut
 options:
   bundleIdPrefix: com.huangy
 packages:
-  KeyboardShortcuts:
-    url: https://github.com/sindresorhus/KeyboardShortcuts
-    from: 2.0.0
   SwiftOTP:
     url: https://github.com/lachlanbell/SwiftOTP.git
     from: 3.0.0
@@ -16,7 +13,6 @@ targets:
     deploymentTarget: "14.0"
     sources: [Sources/MeowOut]
     dependencies:
-      - package: KeyboardShortcuts
       - package: SwiftOTP
     preBuildScripts:
       - name: Generate GitCommit

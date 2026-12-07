@@ -89,7 +89,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertNil(appState.dailyLogs.last?.endTime)
     }
 
-    func testQuickToolsInitialStateAndToggle() {
+    func testToolActiveFlagsDefaultToFalse() {
         let state = AppState()
         XCTAssertFalse(state.isKeepingAwake)
         XCTAssertFalse(state.isKeyboardCleaningActive)
@@ -101,18 +101,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(state.isKeyboardCleaningActive)
     }
 
-    func testEmptyQuickToolsRestoredCorrectly() {
-        let state = AppState()
-        // Clear all quick tools
-        state.quickTools = []
-        
-        // Create a new state instance to trigger loadQuickTools() from UserDefaults
-        let newState = AppState()
-        
-        // The new state should load the empty array from UserDefaults, not default tools
-        XCTAssertTrue(newState.quickTools.isEmpty, "Empty quick tools should be restored correctly")
-    }
-
     func testScreenCleaningState() {
         let state = AppState()
         XCTAssertFalse(state.isScreenCleaningActive)
@@ -121,66 +109,33 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(state.isScreenCleaningActive)
     }
 
-    @MainActor
-    func testLauncherTriggerModeDefaultsToKeyboardShortcut() {
-        UserDefaults.standard.removeObject(forKey: "launcherTriggerMode")
-        let state = AppState()
-        XCTAssertEqual(state.launcherTriggerMode, .keyboardShortcut)
-    }
-
-    @MainActor
-    func testLauncherTriggerModePersists() {
-        UserDefaults.standard.removeObject(forKey: "launcherTriggerMode")
-        let state = AppState()
-
-        state.launcherEnabled = false
-        state.launcherTriggerMode = .advancedModifier
-
-        let restored = AppState()
-        XCTAssertEqual(restored.launcherTriggerMode, .advancedModifier)
-
-        LauncherTriggerService.shared.stop()
-        UserDefaults.standard.removeObject(forKey: "launcherEnabled")
-        UserDefaults.standard.removeObject(forKey: "launcherTriggerMode")
-    }
-
     func testTrayCardsCustomizationSettingsPersistence() {
         UserDefaults.standard.removeObject(forKey: AppState.Keys.enableRestReminder.rawValue)
-        UserDefaults.standard.removeObject(forKey: AppState.Keys.showQuickToolsCard.rawValue)
         defer {
             UserDefaults.standard.removeObject(forKey: AppState.Keys.enableRestReminder.rawValue)
-            UserDefaults.standard.removeObject(forKey: AppState.Keys.showQuickToolsCard.rawValue)
         }
 
         let state = AppState()
         
         // Default values should be true
         XCTAssertTrue(state.enableRestReminder)
-        XCTAssertTrue(state.showQuickToolsCard)
         
         // Set to false and verify persistence
         state.enableRestReminder = false
         XCTAssertFalse(state.enableRestReminder)
         
-        state.showQuickToolsCard = false
-        XCTAssertFalse(state.showQuickToolsCard)
-        
         // Test across instances
         let state2 = AppState()
         XCTAssertFalse(state2.enableRestReminder)
-        XCTAssertFalse(state2.showQuickToolsCard)
 
         // Test state2.resetToDefaults() restores them to true
         state2.resetToDefaults()
         XCTAssertTrue(state2.enableRestReminder)
-        XCTAssertTrue(state2.showQuickToolsCard)
 
         // Also test resetAllSettings() restores them to true
         state2.enableRestReminder = false
-        state2.showQuickToolsCard = false
         state2.resetAllSettings()
         XCTAssertTrue(state2.enableRestReminder)
-        XCTAssertTrue(state2.showQuickToolsCard)
 
         // Test resetIntervalsToDefaults() restores enableRestReminder to true
         state2.enableRestReminder = false
@@ -188,7 +143,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(state2.enableRestReminder)
 
         UserDefaults.standard.removeObject(forKey: AppState.Keys.enableRestReminder.rawValue)
-        UserDefaults.standard.removeObject(forKey: AppState.Keys.showQuickToolsCard.rawValue)
     }
     
     func testEnableRestReminderAutoConvergence() {

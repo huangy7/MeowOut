@@ -35,11 +35,6 @@ final class AppWindowManager {
 
         // MARK: 面板类开关（直接转调各 PanelController）
 
-        // MARK: 辅助功能权限告警
-
-        observe(nc, .launcherAccessibilityPermissionLost) { [weak self] _ in
-            self?.showLauncherAccessibilityAlert()
-        }
     }
 
     private func observe(_ nc: NotificationCenter, _ name: Notification.Name,
@@ -109,16 +104,4 @@ final class AppWindowManager {
         return window
     }
 
-    private func showLauncherAccessibilityAlert() {
-        let alert = NSAlert()
-        alert.messageText = I18n.localized("accessibility_lost_title")
-        alert.informativeText = I18n.localized("accessibility_lost_desc")
-        alert.addButton(withTitle: I18n.localized("accessibility_lost_open_btn"))
-        alert.addButton(withTitle: I18n.localized("accessibility_lost_cancel_btn"))
-        if alert.runModal() == .alertFirstButtonReturn {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(url)
-            }
-        }
-    }
 }

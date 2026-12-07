@@ -8,14 +8,12 @@ let package = Package(
         .macOS(.v14)
     ],
     dependencies: [
-        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "2.0.0"),
         .package(url: "https://github.com/lachlanbell/SwiftOTP", from: "3.0.0")
     ],
     targets: [
         .executableTarget(
             name: "MeowOut",
             dependencies: [
-                "KeyboardShortcuts",
                 .product(name: "SwiftOTP", package: "SwiftOTP")
             ],
             exclude: ["Info.plist"],

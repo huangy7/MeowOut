@@ -26,7 +26,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 原 MenuBarExtra label onAppear 的初始化链
         applyAppearanceMode(appState.appearanceMode)
         tryStartEngine()
-        appState.initializeKeyboardShortcuts()
         AppWindowManager.shared.configure(appState: appState)
         MenuBarController.shared.configure(appState: appState)
         startObservingAppState()
@@ -62,7 +61,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PowerAssertionService.shared.deactivate(reason: .quit)
         KeyboardCleaningService.shared.stop()
         ScreenOverlayService.shared.stop()
-        LauncherTriggerService.shared.stop()
     }
 
     // MARK: - AppState 观察（原 MenuBarExtra label 的 onChange）

@@ -5,11 +5,7 @@ import AppKit
 /// 现由 MenuBarController 的 NSPopover 承载。
 struct MenuPanelView: View {
     @Bindable var appState: AppState
-    @AppStorage("isQuickToolsExpanded") private var isQuickToolsExpanded = false
     @AppStorage("showSystemMonitorCard") private var showSystemMonitorCard = true
-    @State private var isHoveredToggle = false
-    @State private var isKeepAwakeDrawerExpanded = false
-    @ObservedObject private var power = PowerAssertionService.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,9 +15,6 @@ struct MenuPanelView: View {
         .background {
             MenuVisualEffectView()
                 .ignoresSafeArea()
-        }
-        .onDisappear {
-            isKeepAwakeDrawerExpanded = false
         }
     }
 
@@ -38,75 +31,7 @@ struct MenuPanelView: View {
                 SystemMonitorCardView(appState: appState)
             }
 
-            // Card 2: Tools & Shortcuts
-            if appState.showQuickToolsCard {
-                let topTools = Array(appState.quickTools.prefix(2))
-                let keepAwakeInTopTools = topTools.contains { $0.id == BuiltInToolType.keepAwake.rawValue }
-
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        if topTools.isEmpty {
-                            Text(I18n.localized("menu_shortcuts_empty", language: appState.language))
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .center)
-                        } else {
-                            ForEach(topTools) { tool in
-                                renderToolTile(tool)
-                            }
-                            if topTools.count < 2 {
-                                Spacer()
-                            }
-                        }
-                    }
-
-                    // 当防休眠不在前两个大磁贴且处于激活状态时，仍提供紧凑状态行与展开入口
-                    if !keepAwakeInTopTools && power.isKeepingAwake {
-                        keepAwakeCompactStatusRow
-                    }
-
-                    if isKeepAwakeDrawerExpanded {
-                        KeepAwakeDurationBar(language: appState.language)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    if appState.quickTools.count > 2 {
-                        if isQuickToolsExpanded {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                                let remainingTools = Array(appState.quickTools.dropFirst(2))
-                                ForEach(remainingTools) { tool in
-                                    renderSmallToolTile(tool)
-                                }
-                            }
-                        }
-
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                isQuickToolsExpanded.toggle()
-                            }
-                        } label: {
-                            HStack {
-                                Spacer()
-                                Text(isQuickToolsExpanded ? "^ 收起" : "v 展开快捷应用")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(.primary.opacity(0.6))
-                                Spacer()
-                            }
-                            .padding(.vertical, 6)
-                            .background(Color.primary.opacity(isHoveredToggle ? 0.08 : 0.04))
-                            .cornerRadius(6)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { h in isHoveredToggle = h }
-                    }
-                }
-                .padding(12)
-                .menuCardStyle()
-            }
-
-
-            // Card 4: System Actions
+            // Card 2: System Actions
             VStack(spacing: 0) {
                 MenuRowButton(
                     title: I18n.localized("menu_settings", language: appState.language),
@@ -132,155 +57,6 @@ struct MenuPanelView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 10)
-    }
-
-    @ViewBuilder
-    private var keepAwakeCompactStatusRow: some View {
-        TimelineView(.periodic(from: .now, by: power.endDate != nil ? 1 : 30)) { context in
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 6, height: 6)
-
-                Text(I18n.localized("menu_keep_awake", language: appState.language))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.primary)
-
-                Text(power.activeTileSubtitle(language: appState.language, now: context.date))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                        isKeepAwakeDrawerExpanded.toggle()
-                    }
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isKeepAwakeDrawerExpanded ? 180 : 0))
-                        .frame(width: 20, height: 20)
-                        .background(Color.primary.opacity(0.06))
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help(I18n.localized("keep_awake_drawer_toggle_help", language: appState.language))
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.orange.opacity(0.08))
-            .cornerRadius(8)
-        }
-    }
-
-    @ViewBuilder
-    private func renderToolTile(_ tool: QuickTool) -> some View {
-        let descriptor = QuickToolActionResolver.descriptor(for: tool, appState: appState)
-        let launchSubtitle = I18n.localized("menu_shortcuts_launch", language: appState.language)
-        let isKeepAwakeTile = descriptor.id == BuiltInToolType.keepAwake.rawValue
-        let isClamshell = isKeepAwakeTile && power.clamshellActive && power.isKeepingAwake
-
-        if isKeepAwakeTile {
-            TimelineView(.periodic(from: .now, by: power.isKeepingAwake && power.endDate != nil ? 1 : 60)) { context in
-                let subtitle = power.activeTileSubtitle(language: appState.language, now: context.date)
-                ControlTileButton(
-                    title: descriptor.displayName,
-                    subtitleActive: subtitle,
-                    subtitleInactive: subtitle,
-                    showSubtitle: true,
-                    builtInType: descriptor.builtInType,
-                    appPath: descriptor.appPath,
-                    iconEmoji: descriptor.iconText ?? "",
-                    isActive: power.isKeepingAwake,
-                    isClamshellKeepAwake: isClamshell,
-                    clamshellHelpText: I18n.localized("power_clamshell_status_active", language: appState.language),
-                    drawerExpanded: isKeepAwakeDrawerExpanded,
-                    drawerHelpText: I18n.localized("keep_awake_drawer_toggle_help", language: appState.language),
-                    onToggleDrawer: {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                            isKeepAwakeDrawerExpanded.toggle()
-                        }
-                    },
-                    action: {
-                        if !power.isKeepingAwake && power.batteryProtectionPercent() != nil {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                                isKeepAwakeDrawerExpanded = true
-                            }
-                            return
-                        }
-                        descriptor.execute()
-                    }
-                )
-            }
-        } else {
-            ControlTileButton(
-                title: descriptor.displayName,
-                subtitleActive: descriptor.state?.subtitle ?? launchSubtitle,
-                subtitleInactive: descriptor.state?.subtitle ?? launchSubtitle,
-                showSubtitle: false,
-                builtInType: descriptor.builtInType,
-                appPath: descriptor.appPath,
-                iconEmoji: descriptor.iconText ?? "",
-                isActive: descriptor.state?.isActive ?? false,
-                isClamshellKeepAwake: false,
-                action: {
-                    if descriptor.behavior == .launch || descriptor.id != BuiltInToolType.keepAwake.rawValue {
-                        MenuBarController.shared.closePopover()
-                    }
-                    descriptor.execute()
-                }
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func renderSmallToolTile(_ tool: QuickTool) -> some View {
-        let descriptor = QuickToolActionResolver.descriptor(for: tool, appState: appState)
-        let isKeepAwakeTile = descriptor.id == BuiltInToolType.keepAwake.rawValue
-
-        Button {
-            if !isKeepAwakeTile {
-                MenuBarController.shared.closePopover()
-            } else if !power.isKeepingAwake && power.batteryProtectionPercent() != nil {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                    isKeepAwakeDrawerExpanded = true
-                }
-                return
-            }
-            descriptor.execute()
-        } label: {
-            VStack(spacing: 4) {
-                if let builtInType = descriptor.builtInType {
-                    BuiltInToolIconView(type: builtInType, size: 24)
-                } else if let path = descriptor.appPath {
-                    AppIconView(path: path, size: 24)
-                } else if let iconText = descriptor.iconText {
-                    Text(iconText).font(.system(size: 18))
-                }
-                Text(descriptor.displayName)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 64)
-            .background(Color.primary.opacity(0.04))
-            .cornerRadius(10)
-            .overlay(alignment: .topTrailing) {
-                if descriptor.state?.isActive == true {
-                    Circle()
-                        .fill(Color.green)
-                        .frame(width: 8, height: 8)
-                        .offset(x: -4, y: 4)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .help(descriptor.displayName)
     }
 }
 
@@ -308,122 +84,6 @@ struct QuickPauseButton: View {
         .buttonStyle(.plain)
         .onHover { hovering in
             isHovered = hovering
-        }
-    }
-}
-
-struct ControlTileButton: View {
-    let title: String
-    let subtitleActive: String
-    let subtitleInactive: String
-    var showSubtitle: Bool = false
-    var builtInType: BuiltInToolType? = nil
-    var appPath: String? = nil
-    var iconEmoji: String = ""
-    let isActive: Bool
-    var isClamshellKeepAwake: Bool = false
-    var clamshellHelpText: String = ""
-    var drawerExpanded: Bool = false
-    var drawerHelpText: String = ""
-    var onToggleDrawer: (() -> Void)? = nil
-    let action: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovered = false
-    @State private var isChevronHovered = false
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Button(action: action) {
-                VStack(alignment: .center, spacing: showSubtitle ? 3 : 6) {
-                    if let builtInType {
-                        BuiltInToolIconView(type: builtInType, size: showSubtitle ? 22 : 26)
-                            .frame(height: showSubtitle ? 22 : 26)
-                    } else if let appPath {
-                        AppIconView(path: appPath, size: showSubtitle ? 22 : 26)
-                            .frame(height: showSubtitle ? 22 : 26)
-                    } else {
-                        Text(iconEmoji)
-                            .font(.system(size: showSubtitle ? 20 : 24))
-                            .frame(height: showSubtitle ? 22 : 26)
-                    }
-
-                    Text(title)
-                        .font(.system(size: 12.5, weight: .bold))
-                        .foregroundStyle(isActive ? .white : .primary)
-                        .lineLimit(1)
-
-                    if showSubtitle {
-                        Text(isActive ? subtitleActive : subtitleInactive)
-                            .font(.system(size: 10, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(isActive ? Color.white.opacity(0.9) : Color.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .frame(height: 74)
-                .background {
-                    if isActive {
-                        LinearGradient(
-                            colors: [Color(red: 255/255, green: 159/255, blue: 67/255), Color(red: 255/255, green: 140/255, blue: 26/255)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    } else {
-                        Color.primary.opacity(isHovered ? 0.08 : 0.04)
-                    }
-                }
-                .cornerRadius(14)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(isActive ? Color.orange.opacity(0.2) : Color.primary.opacity(0.06), lineWidth: 0.5)
-                )
-                .overlay(alignment: .topLeading) {
-                    if isClamshellKeepAwake {
-                        Circle()
-                            .fill(Color.white.opacity(0.92))
-                            .frame(width: 6, height: 6)
-                            .shadow(color: Color.black.opacity(0.18), radius: 1, x: 0, y: 1)
-                            .offset(x: 8, y: 8)
-                            .help(clamshellHelpText)
-                    }
-                }
-                .shadow(color: isActive ? Color.orange.opacity(0.2) : Color.black.opacity(0.04), radius: isActive ? 5 : 3, x: 0, y: isActive ? 2 : 1)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                isHovered = hovering
-            }
-
-            if let onToggleDrawer {
-                Button(action: onToggleDrawer) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(isActive ? Color.white.opacity(0.92) : Color.secondary)
-                        .rotationEffect(.degrees(drawerExpanded ? 180 : 0))
-                        .frame(width: 20, height: 20)
-                        .background(
-                            Circle().fill(
-                                isChevronHovered
-                                    ? (isActive ? Color.white.opacity(0.22) : Color.primary.opacity(0.1))
-                                    : Color.clear
-                            )
-                        )
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .onHover { hovering in
-                    isChevronHovered = hovering
-                }
-                .padding(.top, 5)
-                .padding(.trailing, 5)
-                .help(drawerHelpText)
-                .accessibilityLabel(drawerHelpText)
-            }
         }
     }
 }
@@ -733,38 +393,6 @@ struct MenuVisualEffectView: NSViewRepresentable {
         case .light: return NSAppearance(named: .aqua)
         case .dark: return NSAppearance(named: .darkAqua)
         case .system: return nil
-        }
-    }
-}
-
-struct AppIconView: View {
-    let path: String
-    var size: CGFloat = 24
-    @State private var icon: NSImage?
-
-    var body: some View {
-        Group {
-            if let icon = icon {
-                Image(nsImage: icon)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-            } else {
-                Image(systemName: "app.dashed")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .frame(width: size, height: size)
-        .onAppear {
-            DispatchQueue.global(qos: .userInitiated).async {
-                let fetchedIcon = NSWorkspace.shared.icon(forFile: path)
-                DispatchQueue.main.async {
-                    self.icon = fetchedIcon
-                }
-            }
         }
     }
 }
