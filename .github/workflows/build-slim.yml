@@ -19,7 +19,7 @@ jobs:
     name: 构建 DMG
     # 用 GitHub 官方托管的 macOS 运行器（自带完整 Xcode）。
     # 注意：不要改成上游的 xcode-27，那是作者的自定义运行器，fork 里等不到机器。
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
