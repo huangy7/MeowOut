@@ -44,7 +44,6 @@ public final class AppState {
         case clawd = "Clawd"
         case panda = "Panda"
         case pika = "Pika"
-        case si = "Si"
         public var id: String { rawValue }
         
         public var localizationKey: String {
@@ -52,7 +51,6 @@ public final class AppState {
             case .clawd: return "pet_name_clawd"
             case .panda: return "pet_name_panda"
             case .pika: return "pet_name_pika"
-            case .si: return "pet_name_si"
             }
         }
     }
@@ -599,7 +597,6 @@ extension AppState.PetType {
         case .clawd: ClawdView(pose: pose, height: height, isWalking: isWalking, eyeOffset: eyeOffset)
         case .panda: PandaView(pose: pose, height: height, isWalking: isWalking, eyeOffset: eyeOffset)
         case .pika: PikaView(pose: pose, height: height, isWalking: isWalking, eyeOffset: eyeOffset)
-        case .si: SiView(pose: pose, height: height, isWalking: isWalking, eyeOffset: eyeOffset)
         }
     }
 }
