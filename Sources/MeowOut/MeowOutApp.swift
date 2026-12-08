@@ -11,14 +11,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 恢复上次异常退出时遗留的系统电源与内置屏亮度设置，并绑定状态同步
-        appState.bindPowerAssertionService()
         PowerAssertionService.shared.recoverIfNeeded()
 
         // 对于托盘应用，确保激活策略正确
         NSApp.setActivationPolicy(.accessory)
-
-        // 确保上次异常退出时残留的屏幕遮盖/事件拦截被清除
-        ScreenOverlayService.shared.stop()
 
         // 启动自动更新检查器
         UpdateChecker.shared.start()
@@ -59,8 +55,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         PowerAssertionService.shared.deactivate(reason: .quit)
-        KeyboardCleaningService.shared.stop()
-        ScreenOverlayService.shared.stop()
     }
 
     // MARK: - AppState 观察（原 MenuBarExtra label 的 onChange）

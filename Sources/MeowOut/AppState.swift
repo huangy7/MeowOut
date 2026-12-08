@@ -1,5 +1,4 @@
 // Sources/MeowOut/AppState.swift
-import Combine
 import Foundation
 import Observation
 import SwiftUI
@@ -21,7 +20,6 @@ public enum PetPersonality: String, CaseIterable, Identifiable {
 
 public enum SettingsNavigationTarget: Equatable {
     case update
-    case permissions
     case statistics
 }
 
@@ -65,7 +63,6 @@ public final class AppState {
         case restToResetMinutes
         case language
         case selectedPet
-        case enableGlobalKeyboardScold
         case waterReminderEnabled
         case waterReminderMode
         case waterCustomInterval
@@ -170,15 +167,6 @@ public final class AppState {
                     NotificationCenter.default.post(name: NSNotification.Name.dismissWaterReminderBubble, object: nil)
                     if currentState == .alerting || currentState == .resting || currentState == .overworking {
                         currentState = .working
-                        if Thread.isMainThread {
-                            MainActor.assumeIsolated {
-                                ScreenOverlayService.shared.stop()
-                            }
-                        } else {
-                            Task { @MainActor in
-                                ScreenOverlayService.shared.stop()
-                            }
-                        }
                     }
                 }
                 // isWalking 平时由 ActivityMonitor 每 5 秒重算一次；不在切换开关时
@@ -252,18 +240,6 @@ public final class AppState {
         set {
             withMutation(keyPath: \.enableCursorChasing) {
                 UserDefaults.standard.set(newValue, forKey: Keys.enableCursorChasing.rawValue)
-            }
-        }
-    }
-
-    public var enableGlobalKeyboardScold: Bool {
-        get {
-            access(keyPath: \.enableGlobalKeyboardScold)
-            return UserDefaults.standard.object(forKey: Keys.enableGlobalKeyboardScold.rawValue) as? Bool ?? false
-        }
-        set {
-            withMutation(keyPath: \.enableGlobalKeyboardScold) {
-                UserDefaults.standard.set(newValue, forKey: Keys.enableGlobalKeyboardScold.rawValue)
             }
         }
     }
@@ -376,10 +352,6 @@ public final class AppState {
     public var isBreathingActive: Bool = false
     public var settingsNavigationTarget: SettingsNavigationTarget?
     public var activeImageURL: URL? = nil
-
-    public var isKeepingAwake: Bool = false
-    public var isKeyboardCleaningActive: Bool = false
-    public var isScreenCleaningActive: Bool = false
 
     // Water Reminder
     public var waterReminderEnabled: Bool {
@@ -568,9 +540,6 @@ public final class AppState {
         withMutation(keyPath: \.restToResetMinutes) {
             UserDefaults.standard.removeObject(forKey: Keys.restToResetMinutes.rawValue)
         }
-        withMutation(keyPath: \.enableGlobalKeyboardScold) {
-            UserDefaults.standard.removeObject(forKey: Keys.enableGlobalKeyboardScold.rawValue)
-        }
 
         // Reset statistics too
         withMutation(keyPath: \.workHistory) {
@@ -613,18 +582,6 @@ public final class AppState {
         withMutation(keyPath: \.dailyWaterGoal) {
             UserDefaults.standard.removeObject(forKey: Keys.dailyWaterGoal.rawValue)
         }
-    }
-
-    @ObservationIgnored
-    private var keepAwakeCancellable: AnyCancellable?
-
-    @MainActor
-    public func bindPowerAssertionService() {
-        keepAwakeCancellable?.cancel()
-        keepAwakeCancellable = PowerAssertionService.shared.$isKeepingAwake
-            .sink { [weak self] active in
-                self?.isKeepingAwake = active
-            }
     }
 
 }

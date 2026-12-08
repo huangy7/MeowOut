@@ -5,8 +5,6 @@ struct SettingsView: View {
     @Bindable var state: AppState
     @Bindable var launchManager = LaunchManager.shared
     @Environment(\.openWindow) private var openWindow
-    @State private var isAwaitingAccessibility = false
-    @State private var accessibilityStatus = AXIsProcessTrusted()
     @State private var history = NavigationHistory(root: SettingsRoute.tab("rest"))
     @State private var showingRestoreDefaultsConfirmation = false
 
@@ -25,7 +23,6 @@ struct SettingsView: View {
             SidebarSection(id: "system", title: I18n.localized("settings_group_system", language: lang), items: [
                 SidebarItem(id: "general", title: I18n.localized("settings_tab_general", language: lang), icon: "gearshape", iconColor: Color(nsColor: .systemGray)),
                 SidebarItem(id: "power", title: I18n.localized("settings_tab_power", language: lang), icon: "bolt.circle", iconColor: .teal),
-                SidebarItem(id: "permissions", title: I18n.localized("settings_tab_permissions", language: lang), icon: "lock.shield", iconColor: .blue),
                 SidebarItem(id: "about", title: I18n.localized("settings_subtab_about", language: lang), icon: "info.circle", iconColor: .brown, hasBadge: hasPendingUpdate),
             ]),
         ]
@@ -73,19 +70,6 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 620, idealWidth: 660, minHeight: 560, idealHeight: 580)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willBecomeActiveNotification)) { _ in
-            let trusted = AXIsProcessTrusted()
-            accessibilityStatus = trusted
-            if trusted {
-                if isAwaitingAccessibility {
-                    state.enableGlobalKeyboardScold = true
-                    isAwaitingAccessibility = false
-                }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SwitchToPermissionsTab"))) { _ in
-            history.push(.tab("permissions"))
-        }
         .onAppear {
             power.refreshPasswordlessStatus()
             applyPendingNavigationTarget()
@@ -103,7 +87,6 @@ struct SettingsView: View {
         case .tab(let id):
             switch id {
             case "behavior": behaviorCards
-            case "permissions": permissionsCards
             case "general": generalCards
             case "power": powerCards
             case "about": aboutCards
@@ -144,9 +127,6 @@ struct SettingsView: View {
         switch state.settingsNavigationTarget {
         case .update:
             history.push(.tab("about"))
-            state.settingsNavigationTarget = nil
-        case .permissions:
-            history.push(.tab("permissions"))
             state.settingsNavigationTarget = nil
         case .statistics:
             // 设置窗口常驻复用，用户关窗时可能正停在统计页，此时 push(.tab("rest")) 不是空操作，
@@ -333,13 +313,6 @@ struct SettingsView: View {
             SettingsRow(I18n.localized("settings_cursor_chasing", language: state.language),
                         description: I18n.localized("settings_cursor_chasing_desc", language: state.language)) {
                 Toggle("", isOn: $state.enableCursorChasing)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-            SettingsRowDivider()
-            SettingsRow(I18n.localized("settings_global_scold", language: state.language),
-                        description: I18n.localized("settings_global_scold_desc", language: state.language)) {
-                Toggle("", isOn: globalScoldBinding)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
@@ -647,72 +620,7 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 
-    private var globalScoldBinding: Binding<Bool> {
-        Binding(
-            get: { state.enableGlobalKeyboardScold && accessibilityStatus },
-            set: { newValue in
-                if newValue {
-                    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-                    let trusted = AXIsProcessTrustedWithOptions(options)
-                    accessibilityStatus = trusted
-                    if trusted {
-                        state.enableGlobalKeyboardScold = true
-                        isAwaitingAccessibility = false
-                    } else {
-                        state.enableGlobalKeyboardScold = false
-                        isAwaitingAccessibility = true
-                        history.push(.tab("permissions"))
-                    }
-                } else {
-                    state.enableGlobalKeyboardScold = false
-                    isAwaitingAccessibility = false
-                }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private var permissionsCards: some View {
-        SettingsGroup {
-            SettingsRow(I18n.localized("accessibility_card_title", language: state.language),
-                        description: I18n.localized("accessibility_card_desc", language: state.language)) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(accessibilityStatus ? Color.green : Color.red)
-                        .frame(width: 8, height: 8)
-                    Text(accessibilityStatus
-                         ? I18n.localized("accessibility_status_granted", language: state.language)
-                         : I18n.localized("accessibility_status_denied", language: state.language))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(accessibilityStatus ? .green : .red)
-                }
-            }
-
-            if !accessibilityStatus {
-                SettingsRowDivider()
-                Button(action: {
-                    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-                    _ = AXIsProcessTrustedWithOptions(options)
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }) {
-                    Text(I18n.localized("accessibility_auth_btn", language: state.language))
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(Color.accentColor)
-                        .foregroundColor(.white)
-                        .cornerRadius(8)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-            }
-        }
-    }
-
-    @ViewBuilder
+@ViewBuilder
     private var previewButtons: some View {
         HStack(spacing: 8) {
             if state.isPreviewing {

@@ -56,7 +56,6 @@ public final class CatOverlayController {
     private var isAlertingWalking: Bool = true
 
     private var localMonitor: Any?
-    private var globalMonitor: Any?
     private var mouseMovedLocalMonitor: Any?
     private var mouseMovedGlobalMonitor: Any?
     private var mouseOffsetInWindow: CGSize = .zero
@@ -265,7 +264,6 @@ public final class CatOverlayController {
 
         withObservationTracking {
             _ = self.appState?.currentState
-            _ = self.appState?.enableGlobalKeyboardScold
             _ = self.appState?.enableRestReminder
             _ = self.appState?.isBreathingActive
             _ = self.petState.isBubbleLocked
@@ -302,20 +300,6 @@ public final class CatOverlayController {
             if let lm = localMonitor {
                 NSEvent.removeMonitor(lm)
                 localMonitor = nil
-            }
-        }
-
-        // Global monitor
-        if state.enableGlobalKeyboardScold && (state.currentState == .alerting || state.currentState == .resting || state.currentState == .overworking) && AXIsProcessTrusted() {
-            if globalMonitor == nil {
-                globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] _ in
-                    self?.handleKeyDown()
-                }
-            }
-        } else {
-            if let gm = globalMonitor {
-                NSEvent.removeMonitor(gm)
-                globalMonitor = nil
             }
         }
     }

@@ -89,26 +89,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertNil(appState.dailyLogs.last?.endTime)
     }
 
-    func testToolActiveFlagsDefaultToFalse() {
-        let state = AppState()
-        XCTAssertFalse(state.isKeepingAwake)
-        XCTAssertFalse(state.isKeyboardCleaningActive)
-        
-        state.isKeepingAwake = true
-        XCTAssertTrue(state.isKeepingAwake)
-        
-        state.isKeyboardCleaningActive = true
-        XCTAssertTrue(state.isKeyboardCleaningActive)
-    }
-
-    func testScreenCleaningState() {
-        let state = AppState()
-        XCTAssertFalse(state.isScreenCleaningActive)
-        
-        state.isScreenCleaningActive = true
-        XCTAssertTrue(state.isScreenCleaningActive)
-    }
-
     func testTrayCardsCustomizationSettingsPersistence() {
         UserDefaults.standard.removeObject(forKey: AppState.Keys.enableRestReminder.rawValue)
         defer {
