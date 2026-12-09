@@ -473,6 +473,7 @@
 "pet_name_panda" = "Oreo";
 "pet_name_pika" = "Pika";
 "pet_name_si" = "Shi";
+"pet_name_si_moliang" = "Si & Moliang";
 
 /* Clipboard History Settings */
 "settings_tab_clipboard" = "Clipboard";

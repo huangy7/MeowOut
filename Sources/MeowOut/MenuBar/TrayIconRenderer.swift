@@ -84,6 +84,7 @@ final class TrayIconRenderer {
             case .panda: return AnyView(PandaCanvasView(pose: .rest, height: 18, isWalking: isWalking, now: now))
             case .pika: return AnyView(PikaCanvasView(pose: .rest, height: 18, isWalking: isWalking, now: now))
             case .si: return AnyView(SiIconView(height: 18, isWalking: isWalking, now: now))
+            case .siMoliang: return AnyView(SiMoliangCanvasView(pose: .rest, height: 18, isWalking: isWalking, now: now))
             }
         }()
 

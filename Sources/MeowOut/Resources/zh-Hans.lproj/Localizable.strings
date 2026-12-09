@@ -475,6 +475,7 @@
 "pet_name_panda" = "奥利奥";
 "pet_name_pika" = "皮卡";
 "pet_name_si" = "祀";
+"pet_name_si_moliang" = "祀·墨魉";
 
 /* Clipboard History Settings */
 "settings_tab_clipboard" = "剪贴板";
